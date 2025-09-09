@@ -11,8 +11,8 @@ export default function RegisterForm() {
     referral_code: "",
   });
   const [isReferralFromQuery, setIsReferralFromQuery] = useState(false);
-  const [error, setError] = useState(""); 
-  const [success, setSuccess] = useState(""); 
+  const [errors, setErrors] = useState({});
+  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -23,23 +23,83 @@ export default function RegisterForm() {
     }
   }, []);
 
+  // ✅ Regex rules
+  const nameRegex = /^[A-Za-z\s]*$/; // only alphabets + space
+  const phoneRegex = /^[0-9]{0,10}$/; // max 10 digits
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  // ✅ OnChange with live validation
   const handleChange = (e) => {
     const { name, value } = e.target;
 
     if (name === "referral_code" && isReferralFromQuery) return;
 
+    let newValue = value;
+    let fieldError = "";
+
+    if (name === "name") {
+      if (!nameRegex.test(value)) {
+        fieldError = "Only alphabets allowed";
+      }
+    }
+
+    if (name === "phone") {
+      if (!phoneRegex.test(value)) {
+        fieldError = "Phone must be 10 digits";
+      }
+      // remove non-numeric chars
+      newValue = value.replace(/\D/g, "").slice(0, 10);
+    }
+
+    if (name === "email") {
+      if (value && !emailRegex.test(value)) {
+        fieldError = "Invalid email address";
+      }
+    }
+
     setFormData({
       ...formData,
-      [name]: value,
+      [name]: newValue,
     });
-    setError(""); 
-    setSuccess(""); 
+
+    setErrors({
+      ...errors,
+      [name]: fieldError,
+    });
+    setSuccess("");
+  };
+
+  // ✅ Submit validation
+  const validateForm = () => {
+    const newErrors = {};
+    if (!formData.name.trim()) newErrors.name = "Full name is required";
+    else if (!nameRegex.test(formData.name))
+      newErrors.name = "Full name should only contain alphabets";
+
+    if (!formData.phone.trim()) newErrors.phone = "Phone number is required";
+    else if (!/^[0-9]{10}$/.test(formData.phone))
+      newErrors.phone = "Phone number must be exactly 10 digits";
+
+    if (!formData.email.trim()) newErrors.email = "Email is required";
+    else if (!emailRegex.test(formData.email))
+      newErrors.email = "Please enter a valid email address";
+
+    if (!formData.store_name.trim())
+      newErrors.store_name = "Organisation name is required";
+
+    return newErrors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    setErrors({});
     setSuccess("");
+
+    const validationErrors = validateForm();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
 
     try {
       const token = localStorage.getItem("user_token");
@@ -65,10 +125,10 @@ export default function RegisterForm() {
         });
         localStorage.setItem("newPartnerAdded", "true");
       } else {
-        setError(data.message || "❌ Registration failed");
+        setErrors({ general: data.message || "❌ Registration failed" });
       }
     } catch (err) {
-      setError("❌ Network error, please try again");
+      setErrors({ general: "❌ Network error, please try again" });
     }
   };
 
@@ -98,8 +158,12 @@ export default function RegisterForm() {
               value={formData.name}
               onChange={handleChange}
               placeholder="Enter your full name"
-              className="w-full px-4 py-2 border border-gray-500 text-black rounded-lg"
+              className={`w-full px-4 py-2 border rounded-lg ${errors.name ? "border-red-500" : "border-gray-500"
+                }`}
             />
+            {errors.name && (
+              <p className="text-red-600 text-sm mt-1">{errors.name}</p>
+            )}
           </div>
 
           {/* Phone */}
@@ -113,8 +177,12 @@ export default function RegisterForm() {
               value={formData.phone}
               onChange={handleChange}
               placeholder="Enter your phone number"
-              className="w-full px-4 py-2 border border-gray-500 text-black rounded-lg"
+              className={`w-full px-4 py-2 border rounded-lg ${errors.phone ? "border-red-500" : "border-gray-500"
+                }`}
             />
+            {errors.phone && (
+              <p className="text-red-600 text-sm mt-1">{errors.phone}</p>
+            )}
           </div>
 
           {/* Email */}
@@ -128,8 +196,12 @@ export default function RegisterForm() {
               value={formData.email}
               onChange={handleChange}
               placeholder="Enter your email"
-              className="w-full px-4 py-2 border border-gray-500 text-black rounded-lg"
+              className={`w-full px-4 py-2 border rounded-lg ${errors.email ? "border-red-500" : "border-gray-500"
+                }`}
             />
+            {errors.email && (
+              <p className="text-red-600 text-sm mt-1">{errors.email}</p>
+            )}
           </div>
 
           {/* Organisation */}
@@ -143,8 +215,12 @@ export default function RegisterForm() {
               value={formData.store_name}
               onChange={handleChange}
               placeholder="Enter your organisation name"
-              className="w-full px-4 py-2 border border-gray-500 text-black rounded-lg"
+              className={`w-full px-4 py-2 border rounded-lg ${errors.store_name ? "border-red-500" : "border-gray-500"
+                }`}
             />
+            {errors.store_name && (
+              <p className="text-red-600 text-sm mt-1">{errors.store_name}</p>
+            )}
           </div>
 
           {/* Referral */}
@@ -158,15 +234,16 @@ export default function RegisterForm() {
               value={formData.referral_code}
               onChange={handleChange}
               placeholder="Enter referral code"
-              className={`w-full px-4 py-2 border text-black rounded-lg ${
-                error ? "border-red-500" : "border-gray-500"
-              } ${isReferralFromQuery ? "bg-gray-200 cursor-not-allowed" : ""}`}
+              className={`w-full px-4 py-2 border rounded-lg border-gray-500 ${isReferralFromQuery ? "bg-gray-200 cursor-not-allowed" : ""
+                }`}
               readOnly={isReferralFromQuery}
             />
-            {error && <p className="text-red-600 text-sm mt-1">{error}</p>}
           </div>
 
-          {/* Success message */}
+          {/* General Error & Success messages */}
+          {errors.general && (
+            <p className="text-red-600 text-sm text-center">{errors.general}</p>
+          )}
           {success && (
             <p className="text-green-600 text-sm text-center">{success}</p>
           )}
